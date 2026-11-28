@@ -1,9 +1,9 @@
 "use client";
 
-import { authClient } from "@/lib/auth-client";
+import { useSession } from "@/hooks/use-session";
 
 export function UserInfo() {
-  const { data: session } = authClient.useSession();
+  const { data: session } = useSession();
 
   return (
     <div className="flex flex-col space-y-0.5">

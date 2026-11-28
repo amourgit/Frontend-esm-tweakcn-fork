@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { authClient } from "@/lib/auth-client";
+import { useSession } from "@/hooks/use-session";
 import { cn } from "@/lib/utils";
 import { useEditorStore } from "@/store/editor-store";
 import { useThemePresetStore } from "@/store/theme-preset-store";
@@ -194,7 +194,7 @@ const ThemePresetSelect: React.FC<ThemePresetSelectProps> = ({
 
   const [search, setSearch] = useState("");
 
-  const { data: session } = authClient.useSession();
+  const { data: session } = useSession();
 
   useEffect(() => {
     if (session?.user) {

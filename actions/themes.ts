@@ -3,8 +3,7 @@
 import { z } from "zod";
 import { db } from "@/db";
 import * as themes from "@/lib/themes";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { getAppSession } from "@/lib/session";
 import { themeStylesInputSchema, type ThemeStyles } from "@/types/theme";
 import { cache } from "react";
 import {
@@ -21,9 +20,7 @@ import {
 
 // Helper to get user ID with better error handling
 async function getCurrentUserId(): Promise<string> {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const session = await getAppSession();
 
   if (!session?.user?.id) {
     throw new UnauthorizedError();
@@ -34,7 +31,7 @@ async function getCurrentUserId(): Promise<string> {
 
 /** Identité de l'appelant, ou null (lecture publique des thèmes système). */
 async function getOptionalUserId(): Promise<string | null> {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getAppSession();
   return session?.user?.id ?? null;
 }
 

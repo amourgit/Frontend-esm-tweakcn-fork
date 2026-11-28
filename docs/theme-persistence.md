@@ -34,6 +34,22 @@ Invariants (une transaction par écriture, thème verrouillé — `lib/themes/`)
 - Les règles sont centralisées dans `lib/themes/permissions.ts` : quand la notion de **projet** arrivera,
   c'est là que seront branchées les permissions de projet (qui modifie, qui crée des versions…).
 
+## Sessions fictives (mode invité)
+
+Tant que le backend de session n'est pas branché, le studio s'utilise **sans connexion** : en l'absence de
+vraie session, l'appelant est rattaché à un **utilisateur fictif** (`guest-alice`, `guest-bob`,
+`guest-carol`), créé en base à la demande (idempotent) pour respecter propriété et auteurs.
+
+- Actif par défaut ; `STUDIO_GUEST_MODE=0|false|off` (lu à l'exécution) le désactive : la connexion redevient exigée.
+- Point d'entrée serveur unique : `lib/session.ts` (`getAppSession`) ; côté client : `hooks/use-session.ts`
+  (remplace `authClient.useSession()`). Une vraie session better-auth est toujours prioritaire.
+- `GET /api/guest/session` : session courante + utilisateurs fictifs ; `POST` `{ userId }` : bascule (cookie
+  `egen_guest_user`). Menu profil → « Fictive sessions » pour changer d'utilisateur et tester la propriété.
+- Les comptes fictifs ne peuvent pas être supprimés. Les flux OAuth (`/oauth/authorize`, `/api/oauth/*`)
+  restent sur la session réelle.
+- Branchement futur du backend : remplacer la résolution dans `getAppSession` et `GET /api/guest/session`
+  (le contrat côté client ne change pas), puis passer `STUDIO_GUEST_MODE=0`.
+
 ## Thème par défaut
 
 Un thème système comme les autres (`id = "default"`), repéré par l'attribut **`is_default`** (au plus

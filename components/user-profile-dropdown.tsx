@@ -12,16 +12,18 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useTheme } from "@/components/theme-provider";
 import { authClient } from "@/lib/auth-client";
+import { switchGuestUser, useSession } from "@/hooks/use-session";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 import { Switch as SwitchPrimitives } from "radix-ui";
-import { BookLock, Loader2, LogOut, Moon, Settings, Sun } from "lucide-react";
+import { BookLock, Check, Loader2, LogOut, Moon, Settings, Sun, Users } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 export function UserProfileDropdown() {
-  const { data: session, isPending } = authClient.useSession();
+  const { data: session, isPending, guestUsers } = useSession();
+  const isGuest = !!session?.isGuest;
   const { openAuthDialog } = useAuthStore();
   const { theme, toggleTheme } = useTheme();
   const router = useRouter();
@@ -92,6 +94,26 @@ export function UserProfileDropdown() {
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator className="bg-border opacity-80" />
+              {isGuest && (
+                <>
+                  <DropdownMenuLabel className="text-muted-foreground flex items-center gap-1.5 text-xs font-normal">
+                    <Users className="size-3.5" /> Fictive sessions (test mode)
+                  </DropdownMenuLabel>
+                  {guestUsers.map((u) => (
+                    <DropdownMenuItem
+                      key={u.id}
+                      onSelect={() => {
+                        if (u.id !== session.user.id) void switchGuestUser(u.id);
+                      }}
+                      className="flex items-center justify-between"
+                    >
+                      <span>{u.name}</span>
+                      {u.id === session.user.id && <Check className="size-4" />}
+                    </DropdownMenuItem>
+                  ))}
+                  <DropdownMenuSeparator className="bg-border opacity-80" />
+                </>
+              )}
               <DropdownMenuItem asChild>
                 <Link href="/settings">
                   <Settings /> Settings
@@ -136,12 +158,14 @@ export function UserProfileDropdown() {
                   Privacy Policy
                 </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={handleLogOut}
-                className="text-destructive focus:text-destructive"
-              >
-                <LogOut /> Log out
-              </DropdownMenuItem>
+              {!isGuest && (
+                <DropdownMenuItem
+                  onClick={handleLogOut}
+                  className="text-destructive focus:text-destructive"
+                >
+                  <LogOut /> Log out
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </motion.div>

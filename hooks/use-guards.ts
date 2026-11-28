@@ -1,4 +1,4 @@
-import { authClient } from "@/lib/auth-client";
+import { useSession } from "@/hooks/use-session";
 import { useAuthStore } from "@/store/auth-store";
 import { PostLoginActionType } from "./use-post-login-action";
 
@@ -11,7 +11,7 @@ export function useGuards() {
 }
 
 export function useSessionGuard() {
-  const { data: session } = authClient.useSession();
+  const { data: session } = useSession();
   const { openAuthDialog } = useAuthStore();
 
   const checkValidSession = (

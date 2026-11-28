@@ -3,12 +3,12 @@
 import { AuthDialog } from "@/app/(auth)/components/auth-dialog";
 import { useAuthStore } from "@/store/auth-store";
 import { useEffect } from "react";
-import { authClient } from "@/lib/auth-client";
+import { useSession } from "@/hooks/use-session";
 import { executePostLoginAction } from "@/hooks/use-post-login-action";
 
 export function AuthDialogWrapper() {
   const { isOpen, mode, closeAuthDialog, postLoginAction, clearPostLoginAction } = useAuthStore();
-  const { data: session } = authClient.useSession();
+  const { data: session } = useSession();
 
   useEffect(() => {
     if (isOpen && session) {

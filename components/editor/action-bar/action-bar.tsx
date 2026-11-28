@@ -3,7 +3,7 @@
 import { ActionBarButtons } from "@/components/editor/action-bar/components/action-bar-buttons";
 import { HorizontalScrollArea } from "@/components/horizontal-scroll-area";
 import { useDialogActions } from "@/hooks/use-dialog-actions";
-import { authClient } from "@/lib/auth-client";
+import { useSession } from "@/hooks/use-session";
 
 export function ActionBar() {
   const {
@@ -15,7 +15,7 @@ export function ActionBar() {
     setHistoryOpen,
     historyThemeId,
   } = useDialogActions();
-  const { data: session } = authClient.useSession();
+  const { data: session } = useSession();
 
   return (
     <div className="border-b">

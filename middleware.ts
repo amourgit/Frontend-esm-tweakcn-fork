@@ -2,6 +2,7 @@ import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { frameAncestorsHeader } from "./lib/frame-ancestors";
+import { isGuestModeEnabled } from "./lib/guest/users";
 import { API_AUTH_PREFIX, DEFAULT_LOGIN_REDIRECT } from "./routes";
 
 const PROTECTED = /^\/(editor\/theme\/[^/]+|settings(\/.*)?)$/;
@@ -24,7 +25,10 @@ export function middleware(request: NextRequest) {
     return withEmbedding(NextResponse.next());
   }
 
-  if (!getSessionCookie(request)) {
+  // Mode invité : aucune connexion requise (l'identité fictive est résolue côté serveur).
+  const guest = isGuestModeEnabled();
+
+  if (!guest && !getSessionCookie(request)) {
     return withEmbedding(NextResponse.redirect(new URL(DEFAULT_LOGIN_REDIRECT, request.url)));
   }
 

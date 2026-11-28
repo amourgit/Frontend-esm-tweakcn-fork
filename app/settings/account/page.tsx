@@ -1,13 +1,10 @@
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { getAppSession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { SettingsHeader } from "../components/settings-header";
 import { DeleteAccountSection } from "./components/delete-account-section";
 
 export default async function AccountPage() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const session = await getAppSession();
 
   if (!session) redirect("/editor/theme");
 

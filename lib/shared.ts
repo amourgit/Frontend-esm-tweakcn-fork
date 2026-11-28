@@ -1,13 +1,9 @@
 import { UnauthorizedError } from "@/types/errors";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { getAppSession, type AppSession } from "@/lib/session";
 import { NextRequest } from "next/server";
-import { User } from "better-auth";
 
 export async function getCurrentUserId(req?: NextRequest): Promise<string> {
-  const session = await auth.api.getSession({
-    headers: req?.headers ?? (await headers()),
-  });
+  const session = await getAppSession(req);
 
   if (!session?.user?.id) {
     throw new UnauthorizedError();
@@ -16,10 +12,8 @@ export async function getCurrentUserId(req?: NextRequest): Promise<string> {
   return session.user.id;
 }
 
-export async function getCurrentUser(req?: NextRequest): Promise<User> {
-  const session = await auth.api.getSession({
-    headers: req?.headers ?? (await headers()),
-  });
+export async function getCurrentUser(req?: NextRequest): Promise<AppSession["user"]> {
+  const session = await getAppSession(req);
 
   if (!session) {
     throw new UnauthorizedError();

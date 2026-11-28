@@ -10,7 +10,7 @@ import { ThemeHistoryDialog } from "@/components/editor/theme-history/theme-hist
 import { toast } from "@/components/ui/use-toast";
 import { useCreateTheme, useSaveThemeState } from "@/hooks/themes";
 import { usePostLoginAction } from "@/hooks/use-post-login-action";
-import { authClient } from "@/lib/auth-client";
+import { useSession } from "@/hooks/use-session";
 import { useAuthStore } from "@/store/auth-store";
 import { useEditorStore } from "@/store/editor-store";
 import { useThemePresetStore } from "@/store/theme-preset-store";
@@ -88,7 +88,7 @@ function useDialogActionsStore(): DialogActionsContextType {
     hasUnsavedChanges,
   } = useEditorStore();
   const { getPreset, defaultPresetId } = useThemePresetStore();
-  const { data: session } = authClient.useSession();
+  const { data: session } = useSession();
   const { openAuthDialog } = useAuthStore();
   const createThemeMutation = useCreateTheme();
   const saveStateMutation = useSaveThemeState();

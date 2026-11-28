@@ -12,6 +12,6 @@ export default defineConfig({
     testTimeout: 20000,
     // Le client d'auth (importé par le store de l'éditeur) exige une URL de base valide.
     environmentOptions: { jsdom: { url: "http://localhost:3000" } },
-    env: { NEXT_PUBLIC_APP_URL: "http://localhost:3000", BASE_URL: "http://localhost:3000" },
+    env: { NEXT_PUBLIC_APP_URL: "http://localhost:3000", BASE_URL: "http://localhost:3000", STUDIO_GUEST_MODE: "0" },
   },
 });
