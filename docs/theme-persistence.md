@@ -45,8 +45,8 @@ vraie session, l'appelant est rattaché à un **utilisateur fictif** (`guest-ali
   (remplace `authClient.useSession()`). Une vraie session better-auth est toujours prioritaire.
 - `GET /api/guest/session` : session courante + utilisateurs fictifs ; `POST` `{ userId }` : bascule (cookie
   `egen_guest_user`). Menu profil → « Fictive sessions » pour changer d'utilisateur et tester la propriété.
-- Les comptes fictifs ne peuvent pas être supprimés. Les flux OAuth (`/oauth/authorize`, `/api/oauth/*`)
-  restent sur la session réelle.
+- Les comptes fictifs ne peuvent pas être supprimés. Le flux OAuth (`/oauth/authorize`) accepte aussi la
+  session fictive : TokiForge peut obtenir un jeton lié à l'utilisateur fictif courant (pull `GET /api/v1/themes`).
 - Branchement futur du backend : remplacer la résolution dans `getAppSession` et `GET /api/guest/session`
   (le contrat côté client ne change pas), puis passer `STUDIO_GUEST_MODE=0`.
 

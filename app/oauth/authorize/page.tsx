@@ -4,6 +4,7 @@ import Github from "@/assets/github.svg";
 import Google from "@/assets/google.svg";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import { useSession } from "@/hooks/use-session";
 import { Loader2 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -15,7 +16,7 @@ const SCOPE_LABELS: Record<string, string> = {
 
 export default function OAuthAuthorizePage() {
   const searchParams = useSearchParams();
-  const { data: session, isPending } = authClient.useSession();
+  const { data: session, isPending } = useSession();
 
   const [loadingProvider, setLoadingProvider] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

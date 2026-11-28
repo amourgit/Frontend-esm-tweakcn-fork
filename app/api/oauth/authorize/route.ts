@@ -8,9 +8,8 @@ import {
   validateRedirectUri,
   validateScopes,
 } from "@/lib/oauth";
-import { auth } from "@/lib/auth";
 import { eq, and } from "drizzle-orm";
-import { headers } from "next/headers";
+import { getAppSession } from "@/lib/session";
 import cuid from "cuid";
 import { NextRequest } from "next/server";
 
@@ -63,7 +62,7 @@ export async function GET(req: NextRequest) {
   }
 
   // Check that the user is logged in
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getAppSession(req);
   if (!session?.user?.id) {
     // Redirect to the OAuth authorize page which handles sign-in
     const pageUrl = new URL("/oauth/authorize", req.nextUrl.origin);
