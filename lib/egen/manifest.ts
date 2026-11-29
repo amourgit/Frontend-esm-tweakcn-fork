@@ -20,7 +20,12 @@ const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 function isLocalHttp(url: string): boolean {
   try {
     const parsed = new URL(url);
-    return parsed.protocol === "http:" && LOCAL_HOSTS.has(parsed.hostname) && !parsed.username && !parsed.password;
+    return (
+      parsed.protocol === "http:" &&
+      LOCAL_HOSTS.has(parsed.hostname) &&
+      !parsed.username &&
+      !parsed.password
+    );
   } catch {
     return false;
   }
@@ -37,7 +42,9 @@ function isLocalHttp(url: string): boolean {
 export function buildEgenManifest(publicUrl: string | undefined | null): EmbedManifest {
   const url = (publicUrl ?? "").trim().replace(/\/+$/, "");
   if (!url) {
-    throw new EgenManifestError("EGEN_PUBLIC_URL n'est pas défini : renseigner l'URL publique de l'instance.");
+    throw new EgenManifestError(
+      "EGEN_PUBLIC_URL n'est pas défini : renseigner l'URL publique de l'instance."
+    );
   }
 
   const manifest: EmbedManifest = {
@@ -68,7 +75,9 @@ export function buildEgenManifest(publicUrl: string | undefined | null): EmbedMa
 
   // Le protocole exige https ; le développement local (http://localhost) est toléré comme le fait l'outillage du Core
   // (`EGEN_EXTERNAL_ALLOW_HTTP=true`, côté Core uniquement) : seule l'URL est alors validée sous sa forme https équivalente.
-  const result = validateManifest(isLocalHttp(url) ? { ...manifest, url: "https://localhost" } : manifest);
+  const result = validateManifest(
+    isLocalHttp(url) ? { ...manifest, url: "https://localhost" } : manifest
+  );
   if (!result.ok) {
     throw new EgenManifestError(`Déclaration EGEN invalide : ${result.errors.join(" ; ")}`);
   }

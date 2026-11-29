@@ -6,6 +6,7 @@ EGEN Theme Studio est une **application embarquée** du Core EGEN : une app auto
 | --- | --- |
 | `app/egen-config.json/route.ts`, `lib/egen/manifest.ts` | **Déclaration** publiée à `/egen-config.json` : identité, route `theme-studio`, rail gauche (`placement`), navigation `history`, capacités demandées, **droits d'iframe demandés** (`sandbox`, `allow`). Valide selon le protocole ; `EGEN_PUBLIC_URL` en donne l'URL |
 | `components/egen/egen-integration.tsx`, `lib/egen/navigation.ts` | Client SDK : **navigation partagée** (l'URL du Core reflète la page courante, retour/avance, lien partageable ; seuls les chemins internes sont acceptés), **langue** du Core |
+| `lib/egen/session.ts`, `components/egen/not-found-gate.tsx`, `app/not-found.tsx` | **Contrat « page introuvable »** : embarquée, l'app ne montre jamais sa 404 — elle appelle `egen.navigation.notFound()` et le Core affiche la sienne (retour ramène à la dernière bonne page). Autonome, ou si le Core ne peut pas la prendre, la 404 de l'app s'affiche. La 404 locale reste masquée dans l'iframe tant que le Core n'a pas répondu (aucun éclair) |
 | `lib/egen/notify-bridge.ts`, `hooks/use-toast.ts` | **Toasts sans doublon** : embarqué, le Core est l'afficheur ; hors du Core, les toasts de l'app s'affichent comme avant |
 | `app/api/egen/host-origins/route.ts`, `middleware.ts`, `lib/frame-ancestors.ts` | `EGEN_FRAME_ANCESTORS` (runtime) → `Content-Security-Policy: frame-ancestors 'self' <origines>` et origines du Shell que le client accepte (jamais `*`) |
 

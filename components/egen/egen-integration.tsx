@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 import { EGEN_MODULE_NAME } from "@/lib/egen/manifest";
 import { currentPath, safeGotoPath } from "@/lib/egen/navigation";
 import { setCoreNotifier } from "@/lib/egen/notify-bridge";
+import { resetEgenSession, setEgenConnected, setEgenStandalone } from "@/lib/egen/session";
 
 /** Capacités demandées au Core (l'opérateur approuve le plafond ; le refus est géré sans erreur). */
 const CAPABILITIES = ["locale", "navigation", "notifications", "events"] as const;
@@ -15,7 +16,9 @@ async function loadHostOrigins(): Promise<string[]> {
   try {
     const response = await fetch("/api/egen/host-origins", { cache: "no-store" });
     const body = (await response.json()) as { hostOrigins?: unknown };
-    return Array.isArray(body.hostOrigins) ? body.hostOrigins.filter((o): o is string => typeof o === "string") : [];
+    return Array.isArray(body.hostOrigins)
+      ? body.hostOrigins.filter((o): o is string => typeof o === "string")
+      : [];
   } catch {
     return [];
   }
@@ -34,24 +37,39 @@ export function EgenIntegration() {
   const clientRef = useRef<EgenClient | null>(null);
 
   useEffect(() => {
-    if (window.self === window.top) return; // hors du Core : mode autonome, rien à connecter
+    if (window.self === window.top) {
+      setEgenStandalone(); // hors du Core : mode autonome, rien à connecter
+      return;
+    }
     let cancelled = false;
     const offs: Array<() => void> = [];
     // `onChange` / `onGoto` renvoient une promesse de désabonnement : on la résout au nettoyage.
     const track = (unsubscribe: Promise<() => void>) => {
-      offs.push(() => void unsubscribe.then((off) => off(), () => undefined));
+      offs.push(
+        () =>
+          void unsubscribe.then(
+            (off) => off(),
+            () => undefined
+          )
+      );
     };
 
     void (async () => {
       const hostOrigins = await loadHostOrigins();
-      if (cancelled || hostOrigins.length === 0) return;
-      const egen = await connectToEgen({ moduleName: EGEN_MODULE_NAME, hostOrigins, capabilities: [...CAPABILITIES] });
+      if (cancelled) return;
+      if (hostOrigins.length === 0) return setEgenStandalone(); // embarquée sans origine publiée : pas de Core à qui parler
+      const egen = await connectToEgen({
+        moduleName: EGEN_MODULE_NAME,
+        hostOrigins,
+        capabilities: [...CAPABILITIES],
+      });
       if (cancelled) {
         egen.close();
         return;
       }
       clientRef.current = egen;
-      if (!egen.connected) return;
+      if (!egen.connected) return setEgenStandalone();
+      setEgenConnected(egen);
 
       if (egen.coreDisplaysNotifications) {
         setCoreNotifier((toast) => void egen.notify(toast).catch(() => undefined));
@@ -70,12 +88,15 @@ export function EgenIntegration() {
             if (target) router.push(target);
           })
         );
-        void egen.navigation.report(currentPath(window.location.pathname, window.location.search), { replace: true }).catch(() => undefined);
+        void egen.navigation
+          .report(currentPath(window.location.pathname, window.location.search), { replace: true })
+          .catch(() => undefined);
       }
     })();
 
     return () => {
       cancelled = true;
+      resetEgenSession();
       setCoreNotifier(null);
       offs.forEach((off) => off());
       clientRef.current?.close();

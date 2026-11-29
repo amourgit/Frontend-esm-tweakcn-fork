@@ -27,7 +27,11 @@ export function toCoreNotification(toast: LocalToast): NotificationInput | null 
   const title = asText(toast.title) ?? asText(toast.description);
   if (!title) return null;
   const subtitle = asText(toast.title) ? asText(toast.description) : undefined;
-  return { kind: toast.variant === "destructive" ? "error" : "info", title, ...(subtitle ? { subtitle } : {}) };
+  return {
+    kind: toast.variant === "destructive" ? "error" : "info",
+    title,
+    ...(subtitle ? { subtitle } : {}),
+  };
 }
 
 /** Confie le toast au Core s'il est l'afficheur. `true` : pris en charge (ne pas l'afficher localement). */
