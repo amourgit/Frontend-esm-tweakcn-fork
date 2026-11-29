@@ -1,5 +1,6 @@
 import { defaultThemeState } from "@/config/theme";
 import type { ThemeStyles } from "@/types/theme";
+import { extensionsOf, extensionsProblem } from "@/utils/extensions";
 import { cloneDeep, deepMerge, flatten, getPath, isPlainObject, treeEquals, unsetPath, type TokenTree } from "./object-path";
 import { findReservedTokenPaths } from "./css-vars";
 import { DERIVED_COLOR_KEYS } from "./derive";
@@ -31,6 +32,8 @@ export interface EgenTokensDocument {
   light: Record<string, string>;
   dark: Record<string, string>;
   tokens: TokenTree;
+  /** Clés d'extension du thème (données propres au déploiement), conservées telles quelles ; absent si aucune. */
+  extensions?: Record<string, unknown>;
 }
 
 const NAMING =
@@ -72,6 +75,7 @@ export function buildEgenTokensDocument(
     light: { ...resolved.light },
     dark: { ...resolved.dark },
     tokens: orderTokens(cloneDeep(resolved.tokens)),
+    ...(Object.keys(extensionsOf(styles)).length > 0 ? { extensions: cloneDeep(extensionsOf(styles)) as Record<string, unknown> } : {}),
   };
 }
 
@@ -114,6 +118,8 @@ export function minimizeStyles(styles: ThemeStyles): ThemeStyles {
 
   const result = { light: minimizeMode("light"), dark: minimizeMode("dark") } as ThemeStyles;
   if (tokens) result.tokens = tokens;
+  // Les clés d'extension ne sont jamais « dérivables » : elles traversent la minimisation intactes.
+  Object.assign(result, cloneDeep(extensionsOf(styles)));
   return result;
 }
 
@@ -127,7 +133,7 @@ export type ParsedTokens =
  */
 export function parseEgenTokensDocument(input: unknown): ParsedTokens {
   if (!isPlainObject(input)) return { ok: false, error: "The JSON root must be an object." };
-  const { light, dark, tokens, meta } = input as Record<string, unknown>;
+  const { light, dark, tokens, meta, extensions } = input as Record<string, unknown>;
   if (light === undefined && dark === undefined && tokens === undefined) {
     return { ok: false, error: 'Expected at least one of "light", "dark" or "tokens".' };
   }
@@ -138,6 +144,11 @@ export function parseEgenTokensDocument(input: unknown): ParsedTokens {
     if (bad) return { ok: false, error: `"${label}.${bad[0]}" must be a string.` };
   }
   if (tokens !== undefined && !isPlainObject(tokens)) return { ok: false, error: '"tokens" must be an object.' };
+  if (extensions !== undefined) {
+    if (!isPlainObject(extensions)) return { ok: false, error: '"extensions" must be an object.' };
+    const problem = extensionsProblem(extensions);
+    if (problem) return { ok: false, error: problem };
+  }
   const reserved = isPlainObject(tokens) ? findReservedTokenPaths(tokens) : [];
   if (reserved.length) {
     return { ok: false, error: `"tokens.${reserved[0]}" would overwrite a theme color variable (reserved name).` };
@@ -149,6 +160,7 @@ export function parseEgenTokensDocument(input: unknown): ParsedTokens {
     // Comme pour les presets : un mode sombre non fourni hérite du clair pour les clés communes.
     dark: { ...defaults.dark, ...((dark as Record<string, string>) ?? {}) },
     ...(isPlainObject(tokens) ? { tokens: tokens as TokenTree } : {}),
+    ...(isPlainObject(extensions) ? (extensions as Record<string, unknown>) : {}),
   } as ThemeStyles;
 
   const styles = minimizeStyles(candidate);
@@ -168,6 +180,7 @@ export function parseEgenTokensDocument(input: unknown): ParsedTokens {
 export function mergeImportedStyles(current: ThemeStyles, imported: ThemeStyles): ThemeStyles {
   const merged: ThemeStyles = {
     ...current,
+    ...extensionsOf(imported),
     light: { ...current.light, ...imported.light },
     dark: { ...current.dark, ...imported.dark },
   };

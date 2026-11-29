@@ -1,5 +1,6 @@
 import { defaultThemeState } from "../config/theme";
 import type { PartialThemeStyleProps, ThemeStyles, ThemeTokens } from "../types/theme";
+import { extensionsOf } from "./extensions";
 
 /**
  * Un preset ne renseigne que ce qu'il personnalise : les 44 clés tweakcn manquantes viennent des
@@ -13,6 +14,7 @@ export function mergePresetWithDefaults(presetStyles: {
   light?: PartialThemeStyleProps;
   dark?: PartialThemeStyleProps;
   tokens?: ThemeTokens;
+  [extension: string]: unknown;
 }): ThemeStyles {
   const defaultTheme = defaultThemeState.styles;
   const merged = {
@@ -29,5 +31,7 @@ export function mergePresetWithDefaults(presetStyles: {
   if (presetStyles.tokens && Object.keys(presetStyles.tokens).length > 0) {
     merged.tokens = presetStyles.tokens;
   }
+  // Clés d'extension : un thème enregistré les porte, les reconstruire sans elles les ferait disparaître à la prochaine sauvegarde.
+  Object.assign(merged, extensionsOf(presetStyles));
   return merged;
 }

@@ -2,6 +2,7 @@ import { theme } from "@/db/schema";
 import { InferSelectModel } from "drizzle-orm";
 import { z } from "zod";
 import { findReservedTokenPaths } from "@/utils/tokens/css-vars";
+import { extensionsProblem } from "@/utils/extensions";
 
 export const themeStylePropsSchema = z.object({
   background: z.string().describe("The default background color, paired with `foreground`."),
@@ -102,6 +103,11 @@ export const themeStylesInputSchema = z
     dark: themeStylePropsInputSchema,
     tokens: themeTokensSchema.optional(),
   })
+  // Clés d'extension de premier niveau (données propres au déploiement) : conservées, pas supprimées par zod.
+  .catchall(z.unknown())
+  .refine((styles) => extensionsProblem(styles) === null, {
+    message: "Invalid theme extension key (lowercase name, plain JSON value)",
+  })
   .refine((styles) => JSON.stringify(styles).length <= MAX_THEME_STYLES_BYTES, {
     message: `Theme styles too large (max ${MAX_THEME_STYLES_BYTES / 1024} KB)`,
   });
@@ -153,6 +159,8 @@ export type ThemePreset = {
     dark: PartialThemeStyleProps;
     /** Tokens indépendants du mode que le preset souhaite personnaliser (tous optionnels). */
     tokens?: ThemeTokens;
+    /** Clés d'extension de premier niveau (voir utils/extensions.ts) : conservées telles quelles. */
+    [extension: string]: unknown;
   };
 };
 

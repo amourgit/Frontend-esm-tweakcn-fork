@@ -120,3 +120,23 @@ describe("mode invité — cycle de vie complet des thèmes (sans connexion)", (
     expect(rows).toHaveLength(1);
   });
 });
+
+describe("mode invité — données personnalisées conservées de bout en bout", () => {
+  it("clés d'extension, groupe de tokens personnalisé et meta structurée survivent à création, états, version et lecture", async () => {
+    const ext = { billing: { plan: "pro", seats: 12 } };
+    const tokens = { brand: { logo: { height: "32px" } }, meta: { owner: { team: "design" } } };
+    const withExt = { ...styles, tokens, ...ext } as never;
+    const created = await createTheme({ name: "Riche", styles: withExt });
+    expect(created.success).toBe(true);
+    const id = (created as unknown as { data: { id: string } }).data.id;
+
+    await saveThemeState({ id, styles: { ...(withExt as object), billing: { plan: "pro", seats: 13 } } as never, message: "seats" });
+    await createThemeVersion({ themeId: id, notes: "v" });
+
+    const rows = await db.select().from(schema.theme).where(eq(schema.theme.id, id));
+    const stored = rows[0].styles as Record<string, unknown>;
+    expect(stored.billing).toEqual({ plan: "pro", seats: 13 });
+    expect(stored.tokens).toEqual(tokens);
+  });
+});
+

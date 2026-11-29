@@ -34,6 +34,15 @@ Invariants (une transaction par écriture, thème verrouillé — `lib/themes/`)
 - Les règles sont centralisées dans `lib/themes/permissions.ts` : quand la notion de **projet** arrivera,
   c'est là que seront branchées les permissions de projet (qui modifie, qui crée des versions…).
 
+## Données personnalisées : rien ne se perd
+
+Un thème peut porter plus que `light`, `dark` et les groupes de `tokens` du catalogue :
+
+- **Groupes de tokens personnalisés** (`tokens.<groupe>.…`, ex. `brand`) et **`tokens.meta` structurée** : acceptés et conservés ; les variables CSS sont produites (`--<groupe>-<chemin>`).
+- **Clés d'extension de premier niveau** (nom `a-z` + chiffres/`-`/`_`, valeur JSON pure, 256 Ko au total pour tout le thème) : conservées à la sauvegarde (le schéma ne les supprime plus), au chargement dans l'éditeur, dans les états/versions, l'export/import `egen-tokens.json` (clé `extensions`), l'API v1 et la synchronisation vers TokiForge. Jamais rendues en CSS.
+- Code : `utils/extensions.ts` (mêmes règles que le noyau TokiForge). L'éditeur n'a pas encore de panneau pour ces données : elles se gèrent par import/API et sont préservées quand on édite le reste.
+- Limite : tweakcn ne revalide pas la grammaire des valeurs de tokens (TokiForge le fait, et l'audit `/v1/sync/audit` signale un thème refusé).
+
 ## Sessions fictives (mode invité)
 
 Tant que le backend de session n'est pas branché, le studio s'utilise **sans connexion** : en l'absence de
