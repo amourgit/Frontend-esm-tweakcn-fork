@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import { EGEN_MODULE_NAME } from "@/lib/egen/manifest";
-import { currentPath, safeGotoPath } from "@/lib/egen/navigation";
+import { currentPath } from "@/lib/egen/navigation";
 import { setCoreNotifier } from "@/lib/egen/notify-bridge";
 import { resetEgenSession, setEgenConnected, setEgenStandalone } from "@/lib/egen/session";
 
@@ -35,6 +35,8 @@ export function EgenIntegration() {
   const pathname = usePathname();
   const search = useSearchParams().toString();
   const clientRef = useRef<EgenClient | null>(null);
+  // `notify` du SDK : à appeler à chaque changement de page côté app (voir `egen.navigation.bind`).
+  const notifyRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     if (window.self === window.top) {
@@ -82,15 +84,21 @@ export function EgenIntegration() {
         track(egen.locale.onChange(apply));
       }
       if (egen.has("navigation")) {
-        track(
-          egen.navigation.onGoto(({ path }) => {
-            const target = safeGotoPath(path);
-            if (target) router.push(target);
-          })
-        );
-        void egen.navigation
-          .report(currentPath(window.location.pathname, window.location.search), { replace: true })
-          .catch(() => undefined);
+        // Navigation partagée dans les deux sens : une seule implémentation, celle du SDK. Les pages inconnues ne passent
+        // pas par `isKnown` : Next rend `app/not-found.tsx`, dont la porte (`NotFoundGate`) délègue la 404 au Core.
+        const stop = await egen.navigation.bind({
+          current: () => currentPath(window.location.pathname, window.location.search),
+          go: (path) => router.push(path),
+          watch: (notify) => {
+            notifyRef.current = notify;
+            return () => {
+              notifyRef.current = null;
+            };
+          },
+          title: () => document.title,
+        });
+        if (cancelled) stop();
+        else offs.push(stop);
       }
     })();
 
@@ -104,11 +112,9 @@ export function EgenIntegration() {
     };
   }, [router]);
 
-  // Page courante → Core (à chaque changement de route côté app).
+  // Changement de route côté app (clic, retour, redirection) : le SDK annonce la page courante au Core.
   useEffect(() => {
-    const egen = clientRef.current;
-    if (!egen?.connected || !egen.has("navigation")) return;
-    void egen.navigation.report(currentPath(pathname, search)).catch(() => undefined);
+    notifyRef.current?.();
   }, [pathname, search]);
 
   return null;

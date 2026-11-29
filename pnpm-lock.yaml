@@ -24,8 +24,8 @@ importers:
         specifier: ^3.2.2
         version: 3.2.2(react@19.1.0)
       '@egen-civitas/esm-embed-client':
-        specifier: ^0.4.0
-        version: 0.4.0(react@19.1.0)
+        specifier: ^0.5.0
+        version: 0.5.0(react@19.1.0)
       '@egen-civitas/esm-embed-protocol':
         specifier: ^0.6.0
         version: 0.6.0
@@ -1042,8 +1042,8 @@ packages:
     peerDependencies:
       '@noble/ciphers': ^1.0.0
 
-  '@egen-civitas/esm-embed-client@0.4.0':
-    resolution: {integrity: sha512-WRus/yTusAQIzRn4lY8fHFjDYg/gvRRAB6c07umJYkUIiukA5Mw/6J/8eelG34fLeBbe0vsnuma37QUz3RAFOQ==}
+  '@egen-civitas/esm-embed-client@0.5.0':
+    resolution: {integrity: sha512-lJXhnPuZ0s8xwg0hdjvWhMlwHkh6u8yBUdZVZn12Fc0zMawVe3MwCjdYWlp/nbmxq83Seg0dZ4iBzkS/ZDoiXw==}
     peerDependencies:
       react: '>=18'
     peerDependenciesMeta:
@@ -8550,7 +8550,7 @@ snapshots:
     dependencies:
       '@noble/ciphers': 1.3.0
 
-  '@egen-civitas/esm-embed-client@0.4.0(react@19.1.0)':
+  '@egen-civitas/esm-embed-client@0.5.0(react@19.1.0)':
     dependencies:
       '@egen-civitas/esm-embed-protocol': 0.6.0
     optionalDependencies:
