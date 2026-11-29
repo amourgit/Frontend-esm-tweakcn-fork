@@ -13,6 +13,12 @@ export function currentPath(pathname: string | null, search: string | null | und
  * (jamais d'URL absolue ni protocole-relative, qui permettraient une redirection vers un autre site).
  */
 export function safeGotoPath(path: unknown): string | null {
-  if (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//") || path.includes("\\")) return null;
+  if (
+    typeof path !== "string" ||
+    !path.startsWith("/") ||
+    path.startsWith("//") ||
+    path.includes("\\")
+  )
+    return null;
   return path;
 }
