@@ -7,6 +7,7 @@ import {
   parseScopes,
   validateRedirectUri,
   validateScopes,
+  SERVICE_ONLY_SCOPES,
 } from "@/lib/oauth";
 import { eq, and } from "drizzle-orm";
 import { getAppSession } from "@/lib/session";
@@ -41,13 +42,16 @@ export async function GET(req: NextRequest) {
 
   // Look up OAuth app
   const [app] = await db
-    .select({ id: oauthApp.id, redirectUris: oauthApp.redirectUris })
+    .select({ id: oauthApp.id, redirectUris: oauthApp.redirectUris, isService: oauthApp.isService })
     .from(oauthApp)
     .where(and(eq(oauthApp.clientId, clientId), eq(oauthApp.isActive, true)))
     .limit(1);
 
   if (!app) {
     return oauthError("invalid_client", "Unknown client_id");
+  }
+  if (app.isService) {
+    return oauthError("unauthorized_client", "Service applications cannot use user authorization");
   }
 
   // Validate redirect URI
@@ -57,7 +61,8 @@ export async function GET(req: NextRequest) {
 
   // Validate scopes
   const scopes = parseScopes(scopeParam);
-  if (!validateScopes(scopes)) {
+  // Les portées réservées aux applications de service ne s'obtiennent jamais par l'autorisation d'un utilisateur.
+  if (!validateScopes(scopes) || scopes.some((s) => SERVICE_ONLY_SCOPES.includes(s))) {
     return oauthError("invalid_scope", "Invalid or unsupported scope");
   }
 

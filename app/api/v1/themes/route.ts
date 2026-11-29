@@ -1,8 +1,8 @@
 import { db } from "@/db";
-import { theme as themeTable } from "@/db/schema";
-import { oauthError, requireAuth } from "@/lib/oauth";
-import { and, desc, gt } from "drizzle-orm";
-import { flagOn, parseScope, publicThemeColumns, themeVisibility } from "@/lib/api-v1";
+import { theme as themeTable, user as userTable } from "@/db/schema";
+import { oauthError, requireAuth, themeAccessOf } from "@/lib/oauth";
+import { and, desc, eq, gt } from "drizzle-orm";
+import { flagOn, parseScope, publicThemeColumns, scopeProblem, shapeTheme, themeVisibility } from "@/lib/api-v1";
 import { createHash } from "crypto";
 import { NextRequest } from "next/server";
 
@@ -10,7 +10,8 @@ import { NextRequest } from "next/server";
  * Liste les thèmes de l'utilisateur autorisé, du plus récemment modifié au plus ancien.
  * ?updated_since=<date ISO 8601> : ne renvoie que les thèmes créés/modifiés strictement après cette date
  * (permet à un système externe de détecter les nouvelles versions sans tout relire).
- * ?scope=mine|system|all : ses thèmes (défaut), les thèmes système, ou les deux.
+ * ?scope=mine|system|users|all : ses thèmes (défaut), les thèmes système, ceux de tous les utilisateurs (`themes:read:all`),
+ * ou tout ce que le jeton peut lire.
  * ?include_deleted=1 : inclut les thèmes supprimés (`deletedAt` renseigné ; la suppression bumpe `updatedAt`, donc
  * `updated_since` la signale) — permet à un système externe de propager les suppressions.
  * Un ETag est fourni ; If-None-Match identique → 304.
@@ -20,9 +21,12 @@ export async function GET(req: NextRequest) {
   if (auth.error) return auth.error;
 
   const scope = parseScope(req.nextUrl.searchParams.get("scope"));
-  if (!scope) return oauthError("invalid_request", "scope must be mine, system or all", 400);
+  if (!scope) return oauthError("invalid_request", "scope must be mine, system, users or all", 400);
+  const access = themeAccessOf(auth.tokenData);
+  const problem = scopeProblem(scope, access);
+  if (problem) return oauthError(problem.error, problem.message, problem.status);
   const includeDeleted = flagOn(req.nextUrl.searchParams.get("include_deleted"));
-  const filters = [themeVisibility(scope, auth.tokenData.userId, includeDeleted)];
+  const filters = [themeVisibility(scope, access, includeDeleted)];
 
   const updatedSince = req.nextUrl.searchParams.get("updated_since");
   if (updatedSince) {
@@ -36,6 +40,7 @@ export async function GET(req: NextRequest) {
   const themes = await db
     .select(publicThemeColumns)
     .from(themeTable)
+    .leftJoin(userTable, eq(themeTable.userId, userTable.id))
     .where(and(...filters))
     .orderBy(desc(themeTable.updatedAt), themeTable.id);
 
@@ -49,7 +54,7 @@ export async function GET(req: NextRequest) {
   }
 
   return Response.json(
-    { data: themes },
+    { data: themes.map(shapeTheme) },
     { headers: { ETag: etag, "Cache-Control": "private, no-cache" } }
   );
 }

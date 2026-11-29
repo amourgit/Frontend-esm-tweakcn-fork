@@ -97,7 +97,15 @@ docker compose exec app node create-oauth-app.cjs --name "TokiForge" --redirect-
 pnpm tsx scripts/create-oauth-app.ts --name "TokiForge" --redirect-uris "http://localhost:4000/callback"
 ```
 
-Voir [`docs/oauth-api.md`](docs/oauth-api.md).
+**Application de service** (serveur à serveur, recommandée pour TokiForge) : aucune autorisation manuelle, aucun utilisateur, lit les thèmes de **tous** les utilisateurs (portée `themes:read:all`) :
+
+```bash
+docker compose exec app node create-oauth-app.cjs --name "TokiForge" --service
+# En développement
+pnpm tsx scripts/create-oauth-app.ts --name "TokiForge" --service
+```
+
+L'application s'authentifie par `grant_type=client_credentials` (identifiant + secret) ; voir [`docs/oauth-api.md`](docs/oauth-api.md).
 
 ## Remarques d'exploitation
 

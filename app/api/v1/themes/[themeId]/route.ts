@@ -1,8 +1,8 @@
 import { db } from "@/db";
-import { theme as themeTable } from "@/db/schema";
-import { oauthError, requireAuth } from "@/lib/oauth";
+import { theme as themeTable, user as userTable } from "@/db/schema";
+import { oauthError, requireAuth, themeAccessOf } from "@/lib/oauth";
 import { and, eq } from "drizzle-orm";
-import { flagOn, publicThemeColumns, themeVisibility } from "@/lib/api-v1";
+import { flagOn, publicThemeColumns, shapeTheme, themeVisibility } from "@/lib/api-v1";
 import { createHash } from "crypto";
 import { NextRequest } from "next/server";
 
@@ -16,7 +16,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ them
   const [theme] = await db
     .select(publicThemeColumns)
     .from(themeTable)
-    .where(and(eq(themeTable.id, themeId), themeVisibility("all", auth.tokenData.userId, includeDeleted)))
+    .leftJoin(userTable, eq(themeTable.userId, userTable.id))
+    .where(and(eq(themeTable.id, themeId), themeVisibility("all", themeAccessOf(auth.tokenData), includeDeleted)))
     .limit(1);
 
   if (!theme) {
@@ -33,7 +34,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ them
   }
 
   return Response.json(
-    { data: theme },
+    { data: shapeTheme(theme) },
     { headers: { ETag: etag, "Cache-Control": "private, no-cache" } }
   );
 }

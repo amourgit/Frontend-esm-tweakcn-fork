@@ -8,6 +8,9 @@ export async function GET(req: NextRequest) {
   const auth = await requireAuth(req, "profile:read");
   if (auth.error) return auth.error;
 
+  // Un jeton d'application de service n'agit pas au nom d'un utilisateur.
+  if (!auth.tokenData.userId) return oauthError("invalid_token", "This token is not bound to a user", 403);
+
   const [profile] = await db
     .select({
       id: userTable.id,

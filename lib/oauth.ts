@@ -34,7 +34,9 @@ export function hashToken(token: string): string {
 
 // --- Scopes ---
 
-const VALID_SCOPES = ["themes:read", "profile:read"] as const;
+const VALID_SCOPES = ["themes:read", "profile:read", "themes:read:all"] as const;
+/** Portées que seule une application de service peut détenir : jamais accordées par l'écran d'autorisation d'un utilisateur. */
+export const SERVICE_ONLY_SCOPES: readonly string[] = ["themes:read:all"];
 export type OAuthScope = (typeof VALID_SCOPES)[number];
 
 export function validateScopes(scopes: string[]): scopes is OAuthScope[] {
@@ -80,11 +82,13 @@ export function verifyCodeChallenge(
 
 export async function createTokenPair(
   appId: string,
-  userId: string,
-  scopes: string[]
+  userId: string | null,
+  scopes: string[],
+  options: { refresh?: boolean } = {}
 ) {
+  const withRefresh = options.refresh !== false;
   const accessToken = generateSecureToken();
-  const refreshToken = generateSecureToken();
+  const refreshToken = withRefresh ? generateSecureToken() : null;
   const now = new Date();
 
   const accessTokenExpiresAt = new Date(
@@ -97,19 +101,19 @@ export async function createTokenPair(
   await db.insert(oauthToken).values({
     id: cuid(),
     accessTokenHash: hashToken(accessToken),
-    refreshTokenHash: hashToken(refreshToken),
+    refreshTokenHash: refreshToken ? hashToken(refreshToken) : null,
     appId,
     userId,
     scopes,
     accessTokenExpiresAt,
-    refreshTokenExpiresAt,
+    refreshTokenExpiresAt: withRefresh ? refreshTokenExpiresAt : null,
     createdAt: now,
     updatedAt: now,
   });
 
   return {
     access_token: accessToken,
-    refresh_token: refreshToken,
+    ...(refreshToken ? { refresh_token: refreshToken } : {}),
     token_type: "Bearer" as const,
     expires_in: OAUTH_ACCESS_TOKEN_EXPIRY_SECONDS,
     scope: scopes.join(" "),
@@ -120,7 +124,7 @@ export async function createTokenPair(
 
 export async function resolveUserFromBearerToken(
   authHeader: string | null
-): Promise<{ userId: string; scopes: string[] } | null> {
+): Promise<{ userId: string | null; scopes: string[] } | null> {
   if (!authHeader?.startsWith("Bearer ")) return null;
 
   const token = authHeader.slice(7);
@@ -145,14 +149,20 @@ export async function resolveUserFromBearerToken(
 }
 
 export function requireScope(scopes: string[], required: OAuthScope): boolean {
-  return scopes.includes(required);
+  // `themes:read:all` (application de service) inclut `themes:read`.
+  return scopes.includes(required) || (required === "themes:read" && scopes.includes("themes:read:all"));
+}
+
+/** Ce qu'un jeton permet de lire côté thèmes : ses propres thèmes (jeton d'utilisateur) ou ceux de tous (service). */
+export function themeAccessOf(tokenData: { userId: string | null; scopes: string[] }) {
+  return { userId: tokenData.userId, readAll: tokenData.scopes.includes("themes:read:all") };
 }
 
 export async function requireAuth(
   req: NextRequest,
   scope: OAuthScope
 ): Promise<
-  | { tokenData: { userId: string; scopes: string[] }; error: null }
+  | { tokenData: { userId: string | null; scopes: string[] }; error: null }
   | { tokenData: null; error: Response }
 > {
   const tokenData = await resolveUserFromBearerToken(
@@ -186,6 +196,8 @@ export async function authenticateClient(
     .select({
       id: oauthApp.id,
       clientSecretHash: oauthApp.clientSecretHash,
+      isService: oauthApp.isService,
+      scopes: oauthApp.scopes,
     })
     .from(oauthApp)
     .where(and(eq(oauthApp.clientId, clientId), eq(oauthApp.isActive, true)))

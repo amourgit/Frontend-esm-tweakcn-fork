@@ -167,7 +167,7 @@ Returns themes, most recently modified first. Requires `themes:read` scope.
 
 | Query parameter | Description |
 |---|---|
-| `scope` | `mine` (default — the authenticated user's themes), `system` (the built-in themes) or `all` (both). Anything else returns `400`. |
+| `scope` | `mine` (default — the authenticated user's themes), `system` (the built-in themes), `users` (every user's themes — needs `themes:read:all`) or `all` (everything the token may read: yours + system, or everything with `themes:read:all`). Anything else returns `400`. |
 | `include_deleted` | `1` also returns deleted themes (their `deletedAt` is set; deleting bumps `updatedAt`, so `updated_since` reports it). Lets an external system propagate deletions. |
 | `updated_since` | ISO 8601 date. Only themes created or modified **strictly after** this date are returned. Use the largest `updatedAt` you already hold to fetch only new versions. An invalid date returns `400`. |
 
@@ -189,7 +189,7 @@ The response carries an `ETag`. Send it back in `If-None-Match`: if nothing chan
 
 ### `GET /api/v1/themes/:themeId`
 
-Returns a single theme by ID. Only returns themes owned by the authenticated user. Requires `themes:read` scope. Supports `ETag` / `If-None-Match` like the list endpoint (`updatedAt` acts as the version marker).
+Returns a single theme by ID. Returns your own themes and the system themes (any theme with `themes:read:all`). Requires `themes:read` scope. Supports `ETag` / `If-None-Match` like the list endpoint (`updatedAt` acts as the version marker).
 
 ## Scopes
 
@@ -197,6 +197,27 @@ Returns a single theme by ID. Only returns themes owned by the authenticated use
 |-------|-------------|
 | `themes:read` | Read the user's saved themes |
 | `profile:read` | Read the user's profile (name, email, avatar) |
+| `themes:read:all` | **Service applications only.** Read the themes of **every** user and the system themes (includes `themes:read`). Never grantable through the user authorization screen (`invalid_scope`). |
+
+## Service applications (server-to-server)
+
+For a backend that must read every user's themes (e.g. TokiForge) without any user present:
+
+```bash
+npx tsx scripts/create-oauth-app.ts --name "TokiForge" --service   # no redirect URIs, default scope themes:read:all
+```
+
+```bash
+curl -X POST https://studio.example.org/api/oauth/token \
+  -F grant_type=client_credentials -F client_id=<id> -F client_secret=<secret>
+# → { "access_token": "...", "token_type": "Bearer", "expires_in": 3600, "scope": "themes:read:all" }
+```
+
+- The token is bound to **no user** and has **no refresh token**: request a new one when it expires (1 h) or is rejected.
+- A service application can **only** use `client_credentials`: the authorization-code and refresh-token grants answer `unauthorized_client`, and `/api/oauth/authorize` refuses it. `client_credentials` from a non-service application answers `unauthorized_client`.
+- With `themes:read:all`, `GET /api/v1/themes` accepts `scope=users` (all users' themes), `system`, or `all` (everything); `scope=mine` is meaningless without a user and answers `400`. A user token asking for `scope=users` gets `403`.
+- Every theme carries `author` (`{ id, name }`, `null` for system themes).
+- `/api/v1/me` and `/api/oauth/userinfo` answer for users only.
 
 ## PKCE support
 
@@ -215,7 +236,7 @@ All error responses follow the OAuth 2.0 spec:
 
 ### Theme fields
 
-Every theme (list, detail) carries `id`, `name`, `description`, `source` (`USER` | `BUILT_IN`), `isDefault`, `version` (latest numbered version or `null`), `revision` (current state), `metadata`, `styles`, `createdAt`, `updatedAt`, `deletedAt`.
+Every theme (list, detail) carries `author` (`{ id, name }`, `null` for system themes), `id`, `name`, `description`, `source` (`USER` | `BUILT_IN`), `isDefault`, `version` (latest numbered version or `null`), `revision` (current state), `metadata`, `styles`, `createdAt`, `updatedAt`, `deletedAt`.
 
 ### `GET /api/v1/themes/{id}/versions`
 

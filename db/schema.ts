@@ -172,6 +172,11 @@ export const oauthApp = pgTable("oauth_app", {
   redirectUris: json("redirect_uris").$type<string[]>().notNull(),
   scopes: json("scopes").$type<string[]>().notNull(),
   isActive: boolean("is_active").notNull().default(true),
+  /**
+   * Application de service (serveur à serveur) : s'authentifie par `client_credentials`, sans utilisateur ni écran
+   * d'autorisation, et peut recevoir la portée `themes:read:all`. Jamais utilisable pour une autorisation d'utilisateur.
+   */
+  isService: boolean("is_service").notNull().default(false),
   createdAt: timestamp("created_at").notNull(),
   updatedAt: timestamp("updated_at").notNull(),
 });
@@ -201,9 +206,8 @@ export const oauthToken = pgTable("oauth_token", {
   appId: text("app_id")
     .notNull()
     .references(() => oauthApp.id, { onDelete: "cascade" }),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
+  // Nul pour un jeton d'application de service (client_credentials) : il n'agit pas au nom d'un utilisateur.
+  userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
   scopes: json("scopes").$type<string[]>().notNull(),
   accessTokenExpiresAt: timestamp("access_token_expires_at").notNull(),
   refreshTokenExpiresAt: timestamp("refresh_token_expires_at"),

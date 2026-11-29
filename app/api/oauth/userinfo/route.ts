@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
       image: userTable.image,
     })
     .from(userTable)
-    .where(eq(userTable.id, tokenData.userId))
+    .where(eq(userTable.id, tokenData.userId ?? ""))
     .limit(1);
 
   if (!profile) {

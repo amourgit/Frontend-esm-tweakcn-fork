@@ -5,6 +5,8 @@ import {
   createTokenPair,
   hashToken,
   oauthError,
+  parseScopes,
+  validateScopes,
   verifyCodeChallenge,
 } from "@/lib/oauth";
 import { eq, and, isNull } from "drizzle-orm";
@@ -26,7 +28,38 @@ export async function POST(req: NextRequest) {
     return handleRefreshToken(body);
   }
 
-  return oauthError("unsupported_grant_type", "Supported: authorization_code, refresh_token");
+  if (grantType === "client_credentials") {
+    return handleClientCredentials(body);
+  }
+
+  return oauthError(
+    "unsupported_grant_type",
+    "Supported: authorization_code, refresh_token, client_credentials"
+  );
+}
+
+/**
+ * Serveur à serveur : une application de service obtient un jeton d'accès SANS utilisateur ni écran d'autorisation
+ * (ex. TokiForge qui lit les thèmes de tous les utilisateurs avec `themes:read:all`). Pas de jeton de renouvellement :
+ * le client se ré-authentifie quand le jeton expire. Réservé aux applications créées avec `--service`.
+ */
+async function handleClientCredentials(body: FormData) {
+  const clientId = body.get("client_id") as string | null;
+  const clientSecret = body.get("client_secret") as string | null;
+  if (!clientId || !clientSecret) {
+    return oauthError("invalid_request", "Missing required parameters: client_id, client_secret");
+  }
+  const app = await authenticateClient(clientId, clientSecret);
+  if (!app) return oauthError("invalid_client", "Invalid client credentials", 401);
+  if (!app.isService) {
+    return oauthError("unauthorized_client", "This application is not a service application");
+  }
+  const scopeParam = body.get("scope") as string | null;
+  const requested = scopeParam ? parseScopes(scopeParam) : app.scopes;
+  if (requested.length === 0 || !validateScopes(requested) || !requested.every((s) => app.scopes.includes(s))) {
+    return oauthError("invalid_scope", "Requested scope is not granted to this application");
+  }
+  return Response.json(await createTokenPair(app.id, null, requested, { refresh: false }));
 }
 
 async function handleAuthorizationCode(body: FormData) {
@@ -47,6 +80,9 @@ async function handleAuthorizationCode(body: FormData) {
   const app = await authenticateClient(clientId, clientSecret);
   if (!app) {
     return oauthError("invalid_client", "Invalid client credentials", 401);
+  }
+  if (app.isService) {
+    return oauthError("unauthorized_client", "Service applications cannot use user authorization");
   }
 
   // Look up the authorization code
@@ -131,6 +167,9 @@ async function handleRefreshToken(body: FormData) {
   const app = await authenticateClient(clientId, clientSecret);
   if (!app) {
     return oauthError("invalid_client", "Invalid client credentials", 401);
+  }
+  if (app.isService) {
+    return oauthError("unauthorized_client", "Service applications cannot use user authorization");
   }
 
   // Look up the refresh token

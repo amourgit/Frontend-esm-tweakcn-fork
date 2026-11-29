@@ -2,8 +2,8 @@ import { asc, eq } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { db } from "@/db";
 import { theme as themeTable, themeRevision, themeVersion, user as userTable } from "@/db/schema";
-import { oauthError, requireAuth } from "@/lib/oauth";
-import { canRead } from "@/lib/themes/permissions";
+import { canReadTheme } from "@/lib/api-v1";
+import { oauthError, requireAuth, themeAccessOf } from "@/lib/oauth";
 
 /**
  * Historique complet des états (révisions) d'un thème, du plus ancien au plus récent : message, origine, auteur,
@@ -17,7 +17,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ them
   const withStyles = req.nextUrl.searchParams.get("include") === "styles";
 
   const [theme] = await db.select().from(themeTable).where(eq(themeTable.id, themeId)).limit(1);
-  if (!theme || theme.deletedAt || !canRead(theme, auth.tokenData.userId)) return oauthError("not_found", "Theme not found", 404);
+  if (!theme || theme.deletedAt || !canReadTheme(theme, themeAccessOf(auth.tokenData))) return oauthError("not_found", "Theme not found", 404);
 
   const rows = await db
     .select({
