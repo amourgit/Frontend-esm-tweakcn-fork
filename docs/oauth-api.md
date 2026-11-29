@@ -163,10 +163,12 @@ Returns the authenticated user's profile. Requires `profile:read` scope.
 
 ### `GET /api/v1/themes`
 
-Returns all themes owned by the authenticated user, most recently modified first. Requires `themes:read` scope.
+Returns themes, most recently modified first. Requires `themes:read` scope.
 
 | Query parameter | Description |
 |---|---|
+| `scope` | `mine` (default — the authenticated user's themes), `system` (the built-in themes) or `all` (both). Anything else returns `400`. |
+| `include_deleted` | `1` also returns deleted themes (their `deletedAt` is set; deleting bumps `updatedAt`, so `updated_since` reports it). Lets an external system propagate deletions. |
 | `updated_since` | ISO 8601 date. Only themes created or modified **strictly after** this date are returned. Use the largest `updatedAt` you already hold to fetch only new versions. An invalid date returns `400`. |
 
 The response carries an `ETag`. Send it back in `If-None-Match`: if nothing changed, the API answers `304 Not Modified` with no body.
@@ -210,3 +212,15 @@ All error responses follow the OAuth 2.0 spec:
   "error_description": "Invalid or expired access token"
 }
 ```
+
+### Theme fields
+
+Every theme (list, detail) carries `id`, `name`, `description`, `source` (`USER` | `BUILT_IN`), `isDefault`, `version` (latest numbered version or `null`), `revision` (current state), `metadata`, `styles`, `createdAt`, `updatedAt`, `deletedAt`.
+
+### `GET /api/v1/themes/{id}/versions`
+
+The numbered versions of a theme, **oldest first**, each with `version`, `revision` (the state it tags), `notes`, `createdAt`, `createdBy` (`{ id, name }` or `null`), `name`, `description`, `metadata` and the full `styles` of the tagged state. Readable for your own themes and for system themes; `404` otherwise (the existence of other users' themes is never revealed).
+
+### `GET /api/v1/themes/{id}/revisions`
+
+The full state history, oldest first: `revision`, `parentRevision`, `message`, `origin` (`SEED` | `CREATE` | `DERIVE` | `SAVE` | `RESTORE`), `contentHash`, `createdAt`, `createdBy`, `version` (when tagged), `name`, `description`, `metadata`. Add `?include=styles` for the content of every state (large — request it only to archive).

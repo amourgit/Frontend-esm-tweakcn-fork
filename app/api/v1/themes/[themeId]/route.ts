@@ -1,7 +1,8 @@
 import { db } from "@/db";
 import { theme as themeTable } from "@/db/schema";
 import { oauthError, requireAuth } from "@/lib/oauth";
-import { eq, and, isNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { flagOn, publicThemeColumns, themeVisibility } from "@/lib/api-v1";
 import { createHash } from "crypto";
 import { NextRequest } from "next/server";
 
@@ -11,26 +12,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ them
 
   const { themeId } = await params;
 
+  const includeDeleted = flagOn(req.nextUrl.searchParams.get("include_deleted"));
   const [theme] = await db
-    .select({
-      id: themeTable.id,
-      name: themeTable.name,
-      description: themeTable.description,
-      version: themeTable.currentVersion,
-      revision: themeTable.currentRevision,
-      metadata: themeTable.metadata,
-      styles: themeTable.styles,
-      createdAt: themeTable.createdAt,
-      updatedAt: themeTable.updatedAt,
-    })
+    .select(publicThemeColumns)
     .from(themeTable)
-    .where(
-      and(
-        eq(themeTable.id, themeId),
-        eq(themeTable.userId, auth.tokenData.userId),
-        isNull(themeTable.deletedAt)
-      )
-    )
+    .where(and(eq(themeTable.id, themeId), themeVisibility("all", auth.tokenData.userId, includeDeleted)))
     .limit(1);
 
   if (!theme) {
